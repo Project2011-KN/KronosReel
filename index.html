@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KronosReel</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <section id="tela-perfis" class="tela ativa">
+      <h1>KronosReel</h1>
+      <form id="form-perfil">
+        <label>Nome do perfil <input name="nome" required></label>
+        <label>Plataforma
+          <select name="plataforma" required>
+            <option value="tiktok">TikTok</option>
+            <option value="youtube_shorts">YouTube Shorts</option>
+          </select>
+        </label>
+        <label>Estilo visual <input name="estilo_visual" required></label>
+        <label>Playlist <input name="playlist"></label>
+        <button type="submit">Salvar perfil</button>
+      </form>
+      <ul id="lista-perfis"></ul>
+    </section>
+    <section id="tela-personagens" class="tela">
+      <form id="form-personagem">
+        <label>Nome <input name="nome" required></label>
+        <label>Voz Edge-TTS (ex.: pt-BR-AntonioNeural|-6Hz|+4%)
+          <input name="voz_id" required pattern="^[^|]+\|[+-]?\d+Hz\|[+-]?\d+%$">
+        </label>
+        <button type="submit">Salvar personagem</button>
+      </form>
+    </section>
+    <section id="tela-receita" class="tela">
+      <h2>Receita real</h2>
+      <p id="receita-vazia">Nenhum registro real ainda.</p>
+    </section>
+  </main>
+  <nav class="menu-inferior">
+    <button data-tela="tela-perfis" class="ativa">Perfis</button>
+    <button data-tela="tela-personagens">Personagens</button>
+    <button data-tela="tela-receita">Receita</button>
+  </nav>
+  <div id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
