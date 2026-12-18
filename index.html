@@ -2,49 +2,118 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
   <title>KronosReel</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="app">
-    <section id="tela-perfis" class="tela ativa">
-      <h1>KronosReel</h1>
-      <form id="form-perfil">
-        <label>Nome do perfil <input name="nome" required></label>
-        <label>Plataforma
-          <select name="plataforma" required>
-            <option value="tiktok">TikTok</option>
-            <option value="youtube_shorts">YouTube Shorts</option>
-          </select>
-        </label>
-        <label>Estilo visual <input name="estilo_visual" required></label>
-        <label>Playlist <input name="playlist"></label>
-        <button type="submit">Salvar perfil</button>
-      </form>
-      <ul id="lista-perfis"></ul>
+  <header class="topo"><h1>KronosReel</h1><span id="status-meta" class="chip">—</span></header>
+
+  <main>
+    <!-- CADASTRO -->
+    <section id="tela-cadastro" class="tela ativa">
+      <div class="card">
+        <h2>Perfil</h2>
+        <form id="form-perfil">
+          <label>Nome <input name="nome" required maxlength="60"></label>
+          <label>Plataforma
+            <select name="plataforma" required>
+              <option value="tiktok">TikTok</option>
+              <option value="youtube_shorts">YouTube Shorts</option>
+            </select>
+          </label>
+          <label>Estilo visual <input name="estilo_visual" required placeholder="ex.: 2D Sombrio"></label>
+          <label>Playlist <input name="playlist" maxlength="80"></label>
+          <button type="submit">Salvar perfil</button>
+        </form>
+        <ul id="lista-perfis" class="lista"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Personagem</h2>
+        <form id="form-personagem">
+          <label>Nome <input name="nome" required maxlength="60"></label>
+          <label>Estilo base <input name="estilo_base" required placeholder="ex.: 2D Sombrio"></label>
+          <label>Descrição visual <textarea name="descricao_visual" rows="3" maxlength="400"></textarea></label>
+          <label>Voz de identidade (opcional)
+            <div class="linha"><input name="voz_id" placeholder="pt-BR-AntonioNeural|-6Hz|+4%"><button type="button" id="btn-sugerir-personagem" class="sec">Sugerir</button></div>
+          </label>
+          <button type="submit">Salvar personagem</button>
+        </form>
+        <ul id="lista-personagens" class="lista"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Escala (personagem em um perfil)</h2>
+        <form id="form-escala">
+          <label>Personagem <select name="personagem_id" required></select></label>
+          <label>Perfil <select name="perfil_id" required></select></label>
+          <label>Voz exclusiva (opcional, o worker atribui se vazio)
+            <div class="linha"><input name="voz_id" placeholder="deixe vazio para automático"><button type="button" id="btn-sugerir-escala" class="sec">Sugerir</button></div>
+          </label>
+          <button type="submit">Adicionar escala</button>
+        </form>
+        <ul id="lista-escalas" class="lista"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Arquivo do cadastro</h2>
+        <p class="ajuda">Salve este arquivo como <code>data/cadastro.json</code> no repositório para o worker usar.</p>
+        <div class="linha">
+          <button type="button" id="btn-exportar" class="sec">Exportar</button>
+          <label class="arquivo">Importar<input type="file" id="arquivo-importar" accept="application/json"></label>
+        </div>
+      </div>
     </section>
-    <section id="tela-personagens" class="tela">
-      <form id="form-personagem">
-        <label>Nome <input name="nome" required></label>
-        <label>Voz Edge-TTS (ex.: pt-BR-AntonioNeural|-6Hz|+4%)
-          <input name="voz_id" required pattern="^[^|]+\|[+-]?\d+Hz\|[+-]?\d+%$">
-        </label>
-        <button type="submit">Salvar personagem</button>
-      </form>
+
+    <!-- FILA -->
+    <section id="tela-fila" class="tela">
+      <div class="card"><h2>Fila de publicação</h2>
+        <p class="ajuda">Baixe o MP4 em Actions → artefatos da execução e publique manualmente.</p>
+      </div>
+      <div id="lista-fila"></div>
     </section>
+
+    <!-- PROGRESSO -->
+    <section id="tela-progresso" class="tela">
+      <div class="card">
+        <h2>Meta diária</h2>
+        <div class="barra"><div id="barra-meta"></div></div>
+        <p id="texto-meta" class="ajuda">Carregando…</p>
+      </div>
+    </section>
+
+    <!-- RECEITA -->
     <section id="tela-receita" class="tela">
-      <h2>Receita real</h2>
-      <p id="receita-vazia">Nenhum registro real ainda.</p>
+      <div class="card">
+        <h2>Receita do mês</h2>
+        <p id="total-receita">—</p>
+        <div class="barra"><div id="barra-receita"></div></div>
+        <p class="ajuda">Meta: R$ 200/mês. Somente registros reais entram no total.</p>
+        <p id="sem-receita" class="ajuda">Nenhum registro real ainda.</p>
+      </div>
+      <div class="card">
+        <h2>Lançamento manual</h2>
+        <form id="form-receita">
+          <label>Data <input type="date" name="data_ref" required></label>
+          <label>Valor (R$) <input type="number" name="valor_brl" step="0.01" min="0" required></label>
+          <label>Descrição <input name="descricao" maxlength="80"></label>
+          <button type="submit">Registrar</button>
+        </form>
+        <ul id="lista-receita" class="lista"></ul>
+      </div>
     </section>
   </main>
+
   <nav class="menu-inferior">
-    <button data-tela="tela-perfis" class="ativa">Perfis</button>
-    <button data-tela="tela-personagens">Personagens</button>
+    <button data-tela="tela-cadastro" class="ativa">Cadastro</button>
+    <button data-tela="tela-fila">Fila</button>
+    <button data-tela="tela-progresso">Meta</button>
     <button data-tela="tela-receita">Receita</button>
   </nav>
   <div id="toast" role="status"></div>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

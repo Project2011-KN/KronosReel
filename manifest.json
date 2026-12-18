@@ -1,6 +1,7 @@
 {
   "name": "KronosReel",
   "short_name": "KronosReel",
+  "description": "Fábrica autônoma de vídeos curtos 9:16",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0b0d12",

@@ -1,0 +1,7 @@
+node_modules/
+out/
+tmp/
+www/
+android/
+.env
+*.log

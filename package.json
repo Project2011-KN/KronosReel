@@ -1,0 +1,20 @@
+{
+  "name": "kronosreel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fábrica autônoma de vídeos curtos 9:16 (TikTok e YouTube Shorts)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "worker": "node worker.js",
+    "build:web": "node scripts/build-web.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/core": "^6.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  }
+}
