@@ -1,5 +1,11 @@
 {
-  "perfis": [],
-  "personagens": [],
-  "escalas": []
+  "perfis": [
+    { "id": "perfil-teste", "nome": "Teste TikTok", "plataforma": "tiktok", "estilo_visual": "2D Sombrio", "playlist": "teste", "ativo": true }
+  ],
+  "personagens": [
+    { "id": "pers-ana", "nome": "Ana", "estilo_base": "2D Sombrio", "descricao_visual": "ruiva, casaco verde, olhar assustado" }
+  ],
+  "escalas": [
+    { "id": "esc-ana-teste", "personagem_id": "pers-ana", "perfil_id": "perfil-teste" }
+  ]
 }
