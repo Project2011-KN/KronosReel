@@ -47,3 +47,10 @@ Requer `ffmpeg`, `ffprobe` e `pip install -r requirements.txt` (edge-tts).
 - Os vídeos são curtos (cenas com imagem animada), não vídeos longos com cenas de movimento real.
 - Edge-TTS usa o serviço online gratuito da Microsoft, que não é API oficial.
 - Pollinations (imagens) é gratuito e sem chave; se falhar, o vídeo usa fundo sólido.
+
+## Publicação automática no YouTube (Shorts)
+1. No Google Cloud, crie um projeto, ative a **YouTube Data API v3** e configure a tela de consentimento OAuth (tipo Externo). Em *Credenciais*, crie um cliente OAuth do tipo **Aplicativo da Web** com o redirecionamento `http://localhost:8787/callback`.
+2. No seu computador, defina `YOUTUBE_CLIENT_ID` e `YOUTUBE_CLIENT_SECRET` e rode `node scripts/gerar-token-youtube.mjs`. Autorize com a conta do canal e copie o refresh token.
+3. No GitHub, crie os secrets `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` e `YOUTUBE_REFRESH_TOKEN`. Opcional: a variável `YOUTUBE_PRIVACY` (`private`, `unlisted` ou `public`; o padrão é `private`).
+
+Limites: apps não verificados só publicam como privado. Apps em modo de teste perdem o refresh token em cerca de 7 dias, então publique o app na tela de consentimento. A cota padrão da API permite poucos uploads por dia, então volume alto exige pedido de aumento de cota.
