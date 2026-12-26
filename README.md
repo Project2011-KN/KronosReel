@@ -1,57 +1,49 @@
 # KronosReel
 
 Fábrica autônoma de vídeos curtos 9:16 para **TikTok** e **YouTube Shorts**.
-Pipeline: cron no GitHub Actions → worker Node.js → 3 etapas de IA gratuitas → TTS (Edge-TTS) → imagem → vídeo (ffmpeg) → fila de publicação manual. A interface é mobile e pode virar APK com Capacitor.
+Pipeline: cron no GitHub Actions → worker Node.js → 3 etapas de IA gratuitas (texto) → Edge-TTS (voz) → imagem → ffmpeg (vídeo) → fila de publicação manual. Os dados ficam em arquivos JSON no próprio repositório, sem banco de dados.
 
 ![KronosReel](assets/kronosreel-capa.png)
 
-## Regras do sistema
+## Regras
 - Plataformas: somente `tiktok` e `youtube_shorts`.
-- Meta diária: 7.200 s (2 h) por dia BRT. Ao atingir, o worker grava `META_CONCLUIDA` e para de gastar cota.
-- Voz exclusiva por escala no formato `{voz_base}|{pitch}|{rate}` (ex.: `pt-BR-AntonioNeural|-6Hz|+4%`). Nenhuma voz é reutilizada: validação no front, na tabela `vozes_usadas` (chave primária) e no worker antes da síntese.
-- Personagem em outro perfil: sempre recebe nova voz. Mesmo estilo base → `recriar_100_aparencia`; estilo diferente → `adaptar_estilo`.
-- Nenhuma senha de TikTok/YouTube é pedida ou armazenada. A publicação é manual, a partir da fila.
-- Chaves só existem em GitHub Secrets. O front não contém chaves.
-- Receita: somente registros reais (banco ou lançamento manual explícito).
+- Meta diária: 7.200 s por dia (BRT). Ao atingir, o worker grava `META_CONCLUIDA` e para.
+- Voz exclusiva por personagem e por escala, no formato `{voz_base}|{pitch}|{rate}`. O worker reatribui automaticamente se houver repetição.
+- Personagem com o mesmo estilo base do perfil recria a aparência; estilo diferente adapta.
+- Nenhuma senha de TikTok/YouTube é pedida ou guardada. A publicação é manual, a partir da fila.
+- A chave do OpenRouter só existe nos Secrets do GitHub.
 
-## Configuração (uma vez)
-1. **Supabase**: crie um projeto gratuito e execute `schema.sql` no SQL Editor.
-2. **GitHub Secrets** (Settings → Secrets and variables → Actions):
+## Configuração
+1. **GitHub Secrets** (Settings → Secrets and variables → Actions):
    - `OPENROUTER_API_KEY` (obrigatória)
-   - `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` (obrigatórias)
-   - `GEMINI_API_KEY` (opcional; sem ela a IA 03 usa o OpenRouter gratuito)
-3. **Cadastro**: edite `data/cadastro.json` (ou use a aba Cadastro do app e importe/exporte o arquivo). Ids de perfis, personagens e escalas devem ser únicos.
-4. **Workflows**: `worker.yml` roda a cada 15 min; `apk.yml` gera o APK de depuração a cada push na `main`.
+   - `GEMINI_API_KEY` (opcional; sem ela a IA 03 usa o OpenRouter)
+2. **Cadastro**: edite `data/cadastro.json` (perfis, personagens, escalas). O app também exporta esse arquivo.
+3. **Workflows**:
+   - `worker.yml` roda a cada 15 min e grava vídeos como artefato, além de atualizar `data/`.
+   - `apk.yml` gera o APK de depuração a cada push na `main` (ou manualmente).
 
-## Uso local da interface
-```bash
-python3 -m http.server 8080   # na raiz do repositório
-# abra http://localhost:8080 no navegador (módulos ES precisam de servidor)
-```
+## Dados (`data/`)
+- `cadastro.json`: perfis, personagens, escalas e vozes.
+- `controle.json`: segundos produzidos no dia.
+- `fila.json`: vídeos prontos para publicar.
+- `receita.json`: registros reais de receita.
 
-## Testes e execução local do worker
+## Testes e execução local
 ```bash
-npm test                              # regras de negócio, voz, meta, roteiro, filtros
-pip install -r requirements.txt       # edge-tts
-export OPENROUTER_API_KEY=... SUPABASE_URL=... SUPABASE_SERVICE_KEY=...
-node worker.js                        # produz no máximo um vídeo
+npm test
+export OPENROUTER_API_KEY=...
+node worker.js      # produz no máximo um vídeo
 ```
-Requer `ffmpeg` e `ffprobe` no PATH.
+Requer `ffmpeg`, `ffprobe` e `pip install -r requirements.txt` (edge-tts).
 
 ## Estrutura
-- `index.html`, `style.css`, `app.js`: interface (cadastro, fila, meta, receita)
-- `worker.js`: orquestra uma execução (1 vídeo)
-- `lib/config.js`: constantes e modelos de IA
-- `lib/voz.js`, `lib/dominio.js`, `lib/roteiro.js`, `lib/meta.js`: regras puras
-- `lib/prompts.js`: prompts das IAs 01, 02 e 03
-- `lib/llm.js`: OpenRouter e Gemini com retry exponencial e fallback
-- `lib/media.js`, `lib/filtros.js`: Edge-TTS, imagem e ffmpeg
-- `lib/supabase.js`, `lib/arquivos.js`: persistência
-- `data/`: cadastro, fila, controle diário e receita públicos (lidos pelo app)
-- `out/`: MP4 gerados (não versionados; ficam como artefato do Actions)
+- `index.html`, `style.css`, `app.js`: interface (cadastro, fila, meta, receita). Lê os dados do GitHub e usa a cópia local como reserva.
+- `worker.js`: uma execução, um vídeo
+- `lib/`: regras puras (voz, meta, roteiro, domínio), prompts, LLM, mídia e persistência (`store.js`)
+- `scripts/build-web.mjs`: prepara `www/` para o Capacitor
 
-## Limitações conhecidas
-- O cron do GitHub pode atrasar execuções. A meta de 2 h depende de vários vídeos por dia (um vídeo de ~90 s exige ~80 execuções bem-sucedidas), então a meta pode não fechar em um único dia se houver atrasos ou falhas.
-- Edge-TTS usa o serviço online gratuito da Microsoft (sem chave), que não é uma API oficial e pode mudar.
-- As imagens vêm do Pollinations (gratuito, sem chave); se falharem, o vídeo usa fundo sólido.
-- Os MP4 não são commitados; baixe-os em Actions → Artifacts.
+## Limitações
+- O cron do GitHub pode atrasar. Cada vídeo tem cerca de 30 a 90 s, então a meta de 2 h depende de várias execuções por dia.
+- Os vídeos são curtos (cenas com imagem animada), não vídeos longos com cenas de movimento real.
+- Edge-TTS usa o serviço online gratuito da Microsoft, que não é API oficial.
+- Pollinations (imagens) é gratuito e sem chave; se falhar, o vídeo usa fundo sólido.

@@ -23,17 +23,13 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Instalar dependências de mídia
-        run: |
-          which ffmpeg ffprobe
-          python3 -m pip install --break-system-packages -r requirements.txt
+      - name: Instalar Edge-TTS
+        run: python3 -m pip install --break-system-packages -r requirements.txt
 
       - name: Produzir um vídeo
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: node worker.js
 
       - name: Guardar vídeo como artefato
@@ -51,5 +47,5 @@ jobs:
           git config user.name "kronosreel-bot"
           git config user.email "kronosreel-bot@users.noreply.github.com"
           git add data/
-          git diff --cached --quiet || git commit -m "chore: atualiza fila e controle diário"
+          git diff --cached --quiet || git commit -m "chore: atualiza fila, controle e cadastro"
           git push

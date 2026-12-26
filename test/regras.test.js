@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 
 const PROIBIDAS = new RegExp(['insta', 'gram|face', 'book|k', 'wai'].join(''), 'i');
-const ARQUIVOS_COM_RESTRICAO = ['index.html', 'app.js', 'worker.js', 'schema.sql', 'style.css', 'lib/config.js', 'lib/dominio.js', 'lib/roteiro.js', 'lib/prompts.js', 'lib/filtros.js', 'lib/media.js', 'lib/llm.js', 'lib/supabase.js', 'lib/voz.js', 'lib/meta.js'];
+const ARQUIVOS_COM_RESTRICAO = ['index.html', 'app.js', 'worker.js', 'style.css', 'lib/config.js', 'lib/dominio.js', 'lib/roteiro.js', 'lib/prompts.js', 'lib/filtros.js', 'lib/media.js', 'lib/llm.js', 'lib/voz.js', 'lib/meta.js', 'lib/store.js'];
 
 test('nenhuma rede fora do escopo no código', async () => {
   for (const arq of ARQUIVOS_COM_RESTRICAO) {

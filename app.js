@@ -163,14 +163,17 @@ $('#arquivo-importar').addEventListener('change', async (ev) => {
 });
 
 // ---- Fila (somente leitura de data/fila.json) ----
-async function carregarJson(caminho, padrao) {
-  try {
-    const res = await fetch(caminho, { cache: 'no-store' });
-    if (!res.ok) return padrao;
-    return await res.json();
-  } catch {
-    return padrao;
+const BASE_DADOS_REMOTA = 'https://raw.githubusercontent.com/Project2011-KN/KronosReel/main/data/';
+
+// Tenta a versão mais nova no GitHub; se falhar, usa a cópia local do app.
+async function carregarJson(nome, padrao) {
+  for (const url of [`${BASE_DADOS_REMOTA}${nome}?t=${Date.now()}`, `data/${nome}`]) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) return await res.json();
+    } catch { /* tenta a próxima fonte */ }
   }
+  return padrao;
 }
 
 async function copiar(texto) {
@@ -183,7 +186,7 @@ async function copiar(texto) {
 }
 
 async function renderFila() {
-  const fila = await carregarJson('data/fila.json', []);
+  const fila = await carregarJson('fila.json', []);
   const box = $('#lista-fila');
   box.innerHTML = '';
   if (!fila.length) {
@@ -217,7 +220,7 @@ async function renderFila() {
 
 // ---- Meta diária e receita ----
 async function renderMeta() {
-  const c = await carregarJson('data/controle.json', null);
+  const c = await carregarJson('controle.json', null);
   const seg = c?.segundos_acumulados ?? 0;
   const pct = percentualMeta(seg);
   $('#barra-meta').style.width = `${pct}%`;
@@ -228,7 +231,7 @@ async function renderMeta() {
 }
 
 async function renderReceita() {
-  const reais = await carregarJson('data/receita.json', []);
+  const reais = await carregarJson('receita.json', []);
   const todas = [...reais, ...receitaManual];
   const mes = dataBRT().slice(0, 7);
   const total = receitaMensal(todas, mes);

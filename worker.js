@@ -1,28 +1,22 @@
 // KronosReel — 1 vídeo por execução do cron, até a meta diária de 2 h.
+// Dados ficam em data/*.json, versionados no próprio repositório.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { META_DIARIA_SEG, MODELOS_IA1, MODELOS_IA2, MODELO_IA3_GEMINI, MODELOS_IA3_FALLBACK } from './lib/config.js';
 import { dataBRT, metaConcluida, segundosRestantes } from './lib/meta.js';
-import { alocarVozLivre, normalizarVozId } from './lib/voz.js';
 import { extrairJson, validarRoteiro, normalizarRoteiro } from './lib/roteiro.js';
 import { promptIA1, promptIA2, promptIA3 } from './lib/prompts.js';
 import { chamarOpenRouter, chamarGemini, executarCadeia } from './lib/llm.js';
-import { sb } from './lib/supabase.js';
 import { sintetizarFala, gerarImagem, montarCena, concatenar, duracaoSeg } from './lib/media.js';
-import { validarCadastro, regraVisualPara, escolherEscala } from './lib/dominio.js';
-import { lerJson, gravarJson } from './lib/arquivos.js';
+import { escolherEscala, regraVisualPara } from './lib/dominio.js';
+import { criarStore, sincronizarVozes } from './lib/store.js';
 
-const CAMINHOS = {
-  cadastro: 'data/cadastro.json',
-  controle: 'data/controle.json',
-  fila: 'data/fila.json',
-  out: 'out',
-  tmp: 'tmp',
-};
+const PASTA_TMP = 'tmp';
+const PASTA_OUT = 'out';
 const FONTE = process.env.FONT_PATH || '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
 
-async function existeFonte() {
+async function fonteDisponivel() {
   try {
     await fs.access(FONTE);
     return FONTE;
@@ -31,69 +25,17 @@ async function existeFonte() {
   }
 }
 
-// 1) Sincroniza o cadastro (data/cadastro.json) com o Supabase e garante vozes exclusivas.
-async function sincronizarCadastro(cadastro) {
-  const erros = validarCadastro(cadastro);
-  if (erros.length) throw new Error(`Cadastro inválido: ${erros.join('; ')}`);
-
-  const registradas = await sb.listar('vozes_usadas', 'select=voz_id,origem');
-  const donos = new Map(registradas.map((r) => [normalizarVozId(r.voz_id) ?? r.voz_id, r.origem]));
-  let mudou = false;
-
-  const reservar = (entidade, origem) => {
-    const atual = entidade.voz_id ? normalizarVozId(entidade.voz_id) : null;
-    if (!atual || (donos.has(atual) && donos.get(atual) !== origem)) {
-      entidade.voz_id = alocarVozLivre(donos.keys());
-      mudou = true;
-    } else {
-      entidade.voz_id = atual;
-    }
-    donos.set(entidade.voz_id, origem);
-  };
-  for (const p of cadastro.personagens) reservar(p, `personagem:${p.id}`);
-  for (const e of cadastro.escalas) reservar(e, `escala:${e.id}`);
-
-  // Ordem importa: vozes_usadas primeiro (chave estrangeira), depois personagens e escalas.
-  await sb.upsert('vozes_usadas', [...donos].map(([voz_id, origem]) => ({ voz_id, origem })), 'voz_id', true);
-  await sb.upsert('perfis', cadastro.perfis.map((p) => ({
-    id: p.id, nome: p.nome, plataforma: p.plataforma, estilo_visual: p.estilo_visual,
-    playlist: p.playlist ?? '', ativo: p.ativo !== false,
-  })), 'id');
-  await sb.upsert('personagens', cadastro.personagens.map((p) => ({
-    id: p.id, nome: p.nome, estilo_base: p.estilo_base, descricao_visual: p.descricao_visual ?? '', voz_id: p.voz_id,
-  })), 'id');
-  await sb.upsert('escalas', cadastro.escalas.map((e) => ({
-    id: e.id, personagem_id: e.personagem_id, perfil_id: e.perfil_id, voz_id: e.voz_id,
-  })), 'id');
-
-  if (mudou) {
-    await gravarJson(CAMINHOS.cadastro, cadastro);
-    console.log('Vozes atribuídas e cadastro atualizado.');
-  }
-}
-
-async function ultimosUsos() {
-  const linhas = await sb.listar('escalas', 'select=id,ultimo_uso');
-  return Object.fromEntries(linhas.map((l) => [l.id, l.ultimo_uso ? Date.parse(l.ultimo_uso) : 0]));
-}
-
-// 2) Roteiro: IA 01 → IA 02 → IA 03 (JSON validado, com re-prompt automático).
+// IA 01 → IA 02 → IA 03 (JSON validado, com re-prompt automático).
 async function gerarRoteiro({ perfil, personagem, regra, vozId }) {
   const semente = crypto.randomUUID();
   const ia1 = await executarCadeia(MODELOS_IA1.map((modelo) => ({
     nome: `ia1:${modelo}`,
-    executar: () => {
-      const p = promptIA1({ perfil, personagem, regra, semente });
-      return chamarOpenRouter({ modelo, ...p });
-    },
+    executar: () => chamarOpenRouter({ modelo, ...promptIA1({ perfil, personagem, regra, semente }) }),
   })));
 
   const ia2 = await executarCadeia(MODELOS_IA2.map((modelo) => ({
     nome: `ia2:${modelo}`,
-    executar: () => {
-      const p = promptIA2({ perfil, rascunho: ia1.texto });
-      return chamarOpenRouter({ modelo, ...p });
-    },
+    executar: () => chamarOpenRouter({ modelo, ...promptIA2({ perfil, rascunho: ia1.texto }) }),
   })));
 
   let erroAnterior = null;
@@ -110,7 +52,10 @@ async function gerarRoteiro({ perfil, personagem, regra, vozId }) {
       const bruto = extrairJson(ia3.texto);
       const erros = validarRoteiro(bruto);
       if (erros.length === 0) {
-        return { roteiro: normalizarRoteiro(bruto, { plataforma: perfil.plataforma, vozId, regraVisual: regra, nomePersonagem: personagem.nome }), modelo: ia3.nome };
+        const roteiro = normalizarRoteiro(bruto, {
+          plataforma: perfil.plataforma, vozId, regraVisual: regra, nomePersonagem: personagem.nome,
+        });
+        return { roteiro, modelo: ia3.nome };
       }
       erroAnterior = erros.join('; ');
     } catch (err) {
@@ -121,13 +66,13 @@ async function gerarRoteiro({ perfil, personagem, regra, vozId }) {
   throw new Error('IA 03 não produziu JSON válido após 3 tentativas');
 }
 
-// 3) Mídia: fala → imagem → cena (com câmera) → vídeo final 9:16.
+// Fala → imagem → cena com câmera e legenda → vídeo final 9:16.
 async function produzirVideo(roteiro) {
   const id = crypto.randomUUID();
-  const pasta = path.join(CAMINHOS.tmp, id);
+  const pasta = path.join(PASTA_TMP, id);
   await fs.mkdir(pasta, { recursive: true });
-  await fs.mkdir(CAMINHOS.out, { recursive: true });
-  const fonte = await existeFonte();
+  await fs.mkdir(PASTA_OUT, { recursive: true });
+  const fonte = await fonteDisponivel();
   const seed = Math.floor(Math.random() * 1e9); // mesma semente nas cenas para consistência visual
   const clipes = [];
 
@@ -149,78 +94,32 @@ async function produzirVideo(roteiro) {
     clipes.push(clipe);
   }
 
-  const final = path.join(CAMINHOS.out, `${dataBRT()}-${id.slice(0, 8)}.mp4`);
+  const final = path.join(PASTA_OUT, `${dataBRT()}-${id.slice(0, 8)}.mp4`);
   await concatenar({ arquivos: clipes, saida: final, pasta });
   const dur = Math.ceil(await duracaoSeg(final));
   return { final, dur, id, pasta };
 }
 
-// 4) Registro: banco (controle diário, vídeo, último uso) + arquivos públicos do front.
-async function registrar({ produzido, roteiro, escala, perfil, personagem, modelo }) {
-  const hoje = dataBRT();
-  const atual = (await sb.listar('controle_diario', `data_ref=eq.${hoje}&select=segundos_acumulados`))[0];
-  const acumulado = Number(atual?.segundos_acumulados ?? 0) + produzido.dur;
-  const status = metaConcluida(acumulado) ? 'META_CONCLUIDA' : 'em_andamento';
-
-  await sb.upsert('controle_diario', [{ data_ref: hoje, segundos_acumulados: acumulado, status }], 'data_ref');
-  await sb.inserir('videos', {
-    id: produzido.id,
-    escala_id: escala.id,
-    perfil_id: perfil.id,
-    personagem_id: personagem.id,
-    plataforma: roteiro.plataforma,
-    titulo: roteiro.titulo,
-    legenda: roteiro.legenda,
-    hashtags: roteiro.hashtags,
-    duracao_seg: produzido.dur,
-    roteiro_json: roteiro,
-    arquivo: path.basename(produzido.final),
-    modelo_roteiro: modelo,
-    status: 'pronto',
-  });
-  await sb.atualizar('escalas', `id=eq.${escala.id}`, { ultimo_uso: new Date().toISOString() });
-
-  const fila = await lerJson(CAMINHOS.fila, []);
-  fila.unshift({
-    id: produzido.id,
-    criado_em: new Date().toISOString(),
-    data_ref: hoje,
-    plataforma: roteiro.plataforma,
-    perfil: perfil.nome,
-    personagem: personagem.nome,
-    titulo: roteiro.titulo,
-    legenda: roteiro.legenda,
-    hashtags: roteiro.hashtags,
-    duracao_seg: produzido.dur,
-    status: 'pronto',
-    arquivo: path.basename(produzido.final),
-  });
-  await gravarJson(CAMINHOS.fila, fila.slice(0, 500));
-  await gravarJson(CAMINHOS.controle, {
-    data_ref: hoje,
-    segundos_acumulados: acumulado,
-    restantes: segundosRestantes(acumulado),
-    meta: META_DIARIA_SEG,
-    status,
-    atualizado_em: new Date().toISOString(),
-  });
-  return { acumulado, status };
-}
-
 async function main() {
+  const store = criarStore();
   const hoje = dataBRT();
-  await sb.upsert('controle_diario', [{ data_ref: hoje, segundos_acumulados: 0, status: 'em_andamento' }], 'data_ref', true);
-  const controle = (await sb.listar('controle_diario', `data_ref=eq.${hoje}&select=*`))[0];
+  const controle = await store.controleDoDia(hoje);
   if (metaConcluida(controle.segundos_acumulados)) {
+    await store.salvarControle({ ...controle, status: 'META_CONCLUIDA' });
     console.log('META_CONCLUIDA');
     return;
   }
 
-  const cadastro = await lerJson(CAMINHOS.cadastro, null);
-  if (!cadastro) throw new Error(`${CAMINHOS.cadastro} ausente`);
-  await sincronizarCadastro(cadastro);
+  const cadastro = await store.cadastro();
+  if (sincronizarVozes(cadastro)) {
+    await store.salvarCadastro(cadastro);
+    console.log('Vozes exclusivas atribuídas e salvas.');
+  }
 
-  const escolhido = escolherEscala(cadastro, await ultimosUsos());
+  const ultimosUsos = Object.fromEntries(
+    cadastro.escalas.map((e) => [e.id, e.ultimo_uso ? Date.parse(e.ultimo_uso) : 0]),
+  );
+  const escolhido = escolherEscala(cadastro, ultimosUsos);
   if (!escolhido) {
     console.log('SEM_ESCALAS: cadastre um perfil, um personagem e uma escala ativa.');
     return;
@@ -233,10 +132,41 @@ async function main() {
   console.log(`Roteiro pronto: "${roteiro.titulo}" (${modelo})`);
 
   const produzido = await produzirVideo(roteiro);
-  const resultado = await registrar({ produzido, roteiro, escala, perfil, personagem, modelo });
+
+  const acumulado = Number(controle.segundos_acumulados || 0) + produzido.dur;
+  const status = metaConcluida(acumulado) ? 'META_CONCLUIDA' : 'em_andamento';
+  await store.salvarControle({
+    data_ref: hoje,
+    segundos_acumulados: acumulado,
+    restantes: segundosRestantes(acumulado),
+    meta: META_DIARIA_SEG,
+    status,
+    atualizado_em: new Date().toISOString(),
+  });
+
+  const fila = await store.fila();
+  fila.unshift({
+    id: produzido.id,
+    criado_em: new Date().toISOString(),
+    data_ref: hoje,
+    plataforma: roteiro.plataforma,
+    perfil: perfil.nome,
+    personagem: personagem.nome,
+    titulo: roteiro.titulo,
+    legenda: roteiro.legenda,
+    hashtags: roteiro.hashtags,
+    duracao_seg: produzido.dur,
+    modelo_roteiro: modelo,
+    status: 'pronto',
+    arquivo: path.basename(produzido.final),
+  });
+  await store.salvarFila(fila);
+
+  escala.ultimo_uso = new Date().toISOString();
+  await store.salvarCadastro(cadastro);
   await fs.rm(produzido.pasta, { recursive: true, force: true });
 
-  console.log(`Vídeo ${produzido.dur}s → acumulado ${resultado.acumulado}/${META_DIARIA_SEG}s (${resultado.status})`);
+  console.log(`Vídeo ${produzido.dur}s → acumulado ${acumulado}/${META_DIARIA_SEG}s (${status})`);
 }
 
 main().catch((err) => {
