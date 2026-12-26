@@ -49,7 +49,7 @@ Requer `ffmpeg`, `ffprobe` e `pip install -r requirements.txt` (edge-tts).
 - Pollinations (imagens) é gratuito e sem chave; se falhar, o vídeo usa fundo sólido.
 
 ## Publicação automática no YouTube (Shorts)
-1. No Google Cloud, crie um projeto, ative a **YouTube Data API v3** e configure a tela de consentimento OAuth (tipo Externo). Em *Credenciais*, crie um cliente OAuth do tipo **Aplicativo da Web** com o redirecionamento `http://localhost:8787/callback`.
+1. No Google Cloud, crie um projeto, ative a **YouTube Data API v3** e configure a tela de consentimento OAuth (tipo Externo). Em *Credenciais*, crie um cliente OAuth do tipo **Aplicativo da Web** com o redirecionamento `http://localhost:8787`.
 2. No seu computador, defina `YOUTUBE_CLIENT_ID` e `YOUTUBE_CLIENT_SECRET` e rode `node scripts/gerar-token-youtube.mjs`. Autorize com a conta do canal e copie o refresh token.
 3. No GitHub, crie os secrets `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` e `YOUTUBE_REFRESH_TOKEN`. Opcional: a variável `YOUTUBE_PRIVACY` (`private`, `unlisted` ou `public`; o padrão é `private`).
 

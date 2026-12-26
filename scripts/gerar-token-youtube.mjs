@@ -7,7 +7,7 @@ if (!id || !secret) {
   console.log('Defina YOUTUBE_CLIENT_ID e YOUTUBE_CLIENT_SECRET antes de rodar.');
   process.exit(1);
 }
-const redirect = 'http://localhost:8787/callback';
+const redirect = 'http://localhost:8787';
 const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
   client_id: id,
   redirect_uri: redirect,
@@ -20,7 +20,6 @@ console.log('1) Abra este link no navegador e autorize com a conta do canal:\n\n
 
 const servidor = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost:8787');
-  if (u.pathname !== '/callback') return res.end();
   const code = u.searchParams.get('code');
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
