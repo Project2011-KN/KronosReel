@@ -1,11 +1,29 @@
 {
   "perfis": [
-    { "id": "perfil-teste", "nome": "Teste TikTok", "plataforma": "tiktok", "estilo_visual": "2D Sombrio", "playlist": "teste", "ativo": true }
+    {
+      "id": "perfil-teste",
+      "nome": "Teste TikTok",
+      "plataforma": "tiktok",
+      "estilo_visual": "2D Sombrio",
+      "playlist": "teste",
+      "ativo": true
+    }
   ],
   "personagens": [
-    { "id": "pers-ana", "nome": "Ana", "estilo_base": "2D Sombrio", "descricao_visual": "ruiva, casaco verde, olhar assustado" }
+    {
+      "id": "pers-ana",
+      "nome": "Ana",
+      "estilo_base": "2D Sombrio",
+      "descricao_visual": "ruiva, casaco verde, olhar assustado",
+      "voz_id": "pt-BR-AntonioNeural|-12Hz|-6%"
+    }
   ],
   "escalas": [
-    { "id": "esc-ana-teste", "personagem_id": "pers-ana", "perfil_id": "perfil-teste" }
+    {
+      "id": "esc-ana-teste",
+      "personagem_id": "pers-ana",
+      "perfil_id": "perfil-teste",
+      "voz_id": "pt-BR-AntonioNeural|-12Hz|-4%"
+    }
   ]
 }
